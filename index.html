@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compteur de mots dans CSV</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+        
+        .upload-section {
+            margin-bottom: 30px;
+        }
+        
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+        
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+        
+        .file-input-label {
+            display: block;
+            padding: 15px 20px;
+            background: #667eea;
+            color: white;
+            text-align: center;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        
+        .file-input-label:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .file-name {
+            margin-top: 10px;
+            color: #666;
+            font-size: 14px;
+            text-align: center;
+        }
+        
+        .search-section {
+            margin-bottom: 30px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border 0.3s;
+        }
+        
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            background: white;
+            cursor: pointer;
+            transition: border 0.3s;
+        }
+        
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button {
+            width: 100%;
+            padding: 15px;
+            background: #764ba2;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        button:hover:not(:disabled) {
+            background: #5e3a82;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(118, 75, 162, 0.4);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .result h2 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 20px;
+        }
+        
+        .count {
+            font-size: 48px;
+            color: #667eea;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .error {
+            background: #fee;
+            border-left-color: #f44;
+            color: #c33;
+        }
+        
+        .info {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Compteur de mots dans CSV</h1>
+        
+        <div class="upload-section">
+            <div class="file-input-wrapper">
+                <input type="file" id="csvFile" accept=".csv" />
+                <label for="csvFile" class="file-input-label">
+                    📁 Charger un fichier CSV
+                </label>
+            </div>
+            <div class="file-name" id="fileName">Aucun fichier sélectionné</div>
+        </div>
+        
+        <div class="search-section">
+            <label for="searchWord">Mot à rechercher :</label>
+            <input type="text" id="searchWord" placeholder="Entrez le mot à chercher..." />
+        </div>
+        
+        <div class="search-section">
+            <label for="columnSelect">Colonne de recherche :</label>
+            <select id="columnSelect">
+                <option value="0">Colonne 1</option>
+                <option value="1" selected>Colonne 2</option>
+                <option value="2">Colonne 3</option>
+                <option value="3">Colonne 4</option>
+            </select>
+        </div>
+        
+        <button id="searchBtn" disabled>Rechercher</button>
+        
+        <div id="result"></div>
+    </div>
+
+    <script>
+        let csvData = null;
+        
+        const fileInput = document.getElementById('csvFile');
+        const fileName = document.getElementById('fileName');
+        const searchWord = document.getElementById('searchWord');
+        const columnSelect = document.getElementById('columnSelect');
+        const searchBtn = document.getElementById('searchBtn');
+        const resultDiv = document.getElementById('result');
+        
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileName.textContent = file.name;
+                
+                Papa.parse(file, {
+                    complete: function(results) {
+                        csvData = results.data;
+                        searchBtn.disabled = false;
+                        resultDiv.innerHTML = '';
+                        
+                        const info = `<div class="result">
+                            <p class="info">✅ Fichier chargé avec succès !<br>
+                            ${csvData.length} lignes détectées.</p>
+                        </div>`;
+                        resultDiv.innerHTML = info;
+                    },
+                    error: function(error) {
+                        resultDiv.innerHTML = `<div class="result error">
+                            <h2>Erreur</h2>
+                            <p>${error.message}</p>
+                        </div>`;
+                    },
+                    skipEmptyLines: true
+                });
+            }
+        });
+        
+        searchBtn.addEventListener('click', function() {
+            const word = searchWord.value.trim();
+            
+            if (!word) {
+                resultDiv.innerHTML = `<div class="result error">
+                    <h2>Erreur</h2>
+                    <p>Veuillez entrer un mot à rechercher.</p>
+                </div>`;
+                return;
+            }
+            
+            if (!csvData || csvData.length === 0) {
+                resultDiv.innerHTML = `<div class="result error">
+                    <h2>Erreur</h2>
+                    <p>Aucune donnée CSV chargée.</p>
+                </div>`;
+                return;
+            }
+            
+            let count = 0;
+            const columnIndex = parseInt(columnSelect.value);
+            
+            for (let i = 0; i < csvData.length; i++) {
+                const row = csvData[i];
+                if (row.length > columnIndex && row[columnIndex]) {
+                    const cellValue = row[columnIndex].toString().toLowerCase();
+                    const searchTerm = word.toLowerCase();
+                    
+                    if (cellValue.includes(searchTerm)) {
+                        count++;
+                    }
+                }
+            }
+            
+            resultDiv.innerHTML = `<div class="result">
+                <h2>Résultat de la recherche</h2>
+                <p class="info">Mot recherché : <strong>"${word}"</strong></p>
+                <p class="info">Colonne : ${columnIndex + 1}</p>
+                <div class="count">${count}</div>
+                <p class="info" style="text-align: center;">occurrence(s) trouvée(s)</p>
+            </div>`;
+        });
+        
+        searchWord.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !searchBtn.disabled) {
+                searchBtn.click();
+            }
+        });
+    </script>
+</body>
+</html>
